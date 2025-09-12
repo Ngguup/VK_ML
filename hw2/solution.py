@@ -10,23 +10,28 @@ import random
 from torchvision.transforms.functional import affine
 from torch.utils.data import ConcatDataset
 
-class Noise:
-    def __call__(self, tensor):
-        return tensor + torch.randn(tensor.size()) * 0.1
 
-class Shift:
-    def __init__(self, max_shift=0):
-        self.max_shift = max_shift
+class Tanh:
+    def __init__(self):
+        pass
 
-    def __call__(self, tensor):
-        max_shift = self.max_shift
-        hor = random.randint(-max_shift, max_shift)
-        ver = random.randint(-max_shift, max_shift)
-        return affine(tensor, angle=0, translate=(hor, ver), scale=1.0, shear=0, fill=-0.42421296)
+    def forward(self, X):
+        '''
+        Passes objects through this layer.
+        X is np.array of size (N, d)
+        '''
+        self.t = 2. / (1 + np.exp(-2 * X)) - 1
+        return self.t
 
-class Rotate:
-    def __call__(self, tensor):
-        return affine(tensor, angle=random.randint(-15, 15), translate=(0, 0), scale=1.0, shear=0, fill=-0.42421296)
+    def backward(self, dLdy):
+        '''
+        1. Compute dLdx.
+        2. Return dLdx
+        '''
+        return (1 - self.t * self.t) * dLdy
+
+    def step(self, learning_rate):
+        pass
 
 
 class Linear:
@@ -69,27 +74,6 @@ class Linear:
         self.W = self.W - learning_rate * self.dLdW
         self.b = self.b - learning_rate * self.dLdb
 
-class Tanh:
-    def __init__(self):
-        pass
-
-    def forward(self, X):
-        '''
-        Passes objects through this layer.
-        X is np.array of size (N, d)
-        '''
-        self.t = 2. / (1 + np.exp(-2 * X)) - 1
-        return self.t
-
-    def backward(self, dLdy):
-        '''
-        1. Compute dLdx.
-        2. Return dLdx
-        '''
-        return (1 - self.t * self.t) * dLdy
-
-    def step(self, learning_rate):
-        pass
 
 class NLLLoss:
     def __init__(self):
@@ -142,6 +126,25 @@ class NeuralNetwork:
     def step(self, learning_rate):
         for i in range(len(self.modules)):
             self.modules[i].step(learning_rate)
+
+
+class Noise:
+    def __call__(self, tensor):
+        return tensor + torch.randn(tensor.size()) * 0.1
+
+class Shift:
+    def __init__(self, max_shift=0):
+        self.max_shift = max_shift
+
+    def __call__(self, tensor):
+        max_shift = self.max_shift
+        hor = random.randint(-max_shift, max_shift)
+        ver = random.randint(-max_shift, max_shift)
+        return affine(tensor, angle=0, translate=(hor, ver), scale=1.0, shear=0, fill=-0.42421296)
+
+class Rotate:
+    def __call__(self, tensor):
+        return affine(tensor, angle=random.randint(-15, 15), translate=(0, 0), scale=1.0, shear=0, fill=-0.42421296)
 
 
 transform = transforms.Compose([
@@ -274,7 +277,5 @@ print("Original:", ts_ac[-1])
 print("Rotate:", ts_ac_r[-1])
 print("Shift:", ts_ac_s[-1])
 print("Noise:", ts_ac_n[-1])
-
-#~11:20
 
 
